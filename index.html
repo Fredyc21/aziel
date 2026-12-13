@@ -8,7 +8,7 @@
     <title>AZIEL 3.6 — Bitcoin Intelligence</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
-    <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+    <script defer src="analysis.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -20,14 +20,14 @@
         </a>
         <div class="topbar-right">
           <div class="market-status"><span class="status-dot"></span><span id="connection-label">CONECTANDO</span></div>
-          <span class="market-source">BINANCE · BTC/USDT</span>
+          <span class="market-source">COINBASE · BTC/USD</span>
         </div>
       </header>
 
       <main>
         <section class="market-overview">
           <div>
-            <p class="eyebrow">MERCADO SPOT <span class="separator">/</span> BTCUSDT</p>
+            <p class="eyebrow">MERCADO SPOT <span class="separator">/</span> BTC/USD</p>
             <div class="price-row">
               <h1 id="live-price">—</h1>
               <span class="price-change" id="price-change">Esperando datos</span>
@@ -44,9 +44,9 @@
         <section class="signal-banner" id="signal-banner" aria-live="polite">
           <div class="signal-main">
             <span class="signal-icon" id="signal-icon">—</span>
-            <div><p class="eyebrow">SEÑAL TÉCNICA <span id="signal-timeframe">· 1 MIN</span></p><h2 id="signal-label">Calculando análisis</h2></div>
+            <div><p class="eyebrow">SEÑAL TÉCNICA <span id="signal-timeframe">· 1 MIN</span></p><h2 id="signal-label">ESPERAR</h2></div>
           </div>
-          <div class="signal-detail" id="signal-detail">Se necesitan datos de mercado para calcular la señal.</div>
+          <div class="signal-detail" id="signal-detail">Esperando datos reales para calcular la señal.</div>
           <div class="signal-disclaimer">ANÁLISIS INFORMATIVO · NO ES ASESORÍA FINANCIERA</div>
         </section>
 
@@ -66,7 +66,7 @@
               <span><i class="legend-line resistance-line"></i> Resistencia</span>
               <span><i class="legend-volume"></i> Volumen</span>
             </div>
-            <div id="chart" class="chart" aria-label="Gráfica de velas de Bitcoin"></div>
+            <div class="chart"><canvas id="chart" role="img" aria-label="Gráfica de velas de Bitcoin"></canvas></div>
             <div id="chart-message" class="chart-message">Conectando con el mercado…</div>
           </article>
 
@@ -102,20 +102,22 @@
               <div><span>Pendientes</span><strong id="pending-count">0</strong></div>
               <div><span>Efectividad</span><strong id="win-rate">—</strong></div>
             </div>
+            <p class="validation-progress" id="validation-progress">Validación previa a publicación: 0/30 señales reales evaluadas.</p>
+            <p class="storage-warning" id="history-error" hidden>El historial local no se pudo leer o guardar. Las estadísticas podrían no persistir.</p>
             <div class="history-table-wrap">
               <table><thead><tr><th>HORA</th><th>SEÑAL</th><th>PRECIO BASE</th><th>RESULTADO</th></tr></thead><tbody id="history-body"></tbody></table>
               <div class="empty-history" id="empty-history">Aún no hay señales registradas. El historial comienza con los datos en vivo.</div>
             </div>
-            <p class="panel-footnote">Cada señal se evalúa tras 5 velas cerradas. Los datos se guardan solo en este dispositivo; no se muestran resultados anteriores a la primera señal observada.</p>
+            <p class="panel-footnote">Se evalúa el cierre de la vela que abre cinco intervalos después de la señal; es una comparación teórica, no simula ejecución, comisiones ni deslizamiento. El historial actual se guarda en este dispositivo.</p>
           </article>
         </section>
 
         <section class="integration-note">
-          <span class="integration-icon">↗</span><div><strong>Preparado para alertas de TradingView</strong><p>El formato de señales es compatible con integración futura. Para recibir webhooks se requiere un servicio backend; GitHub Pages no puede procesarlos directamente.</p></div>
-          <code>{"symbol":"BTCUSDT","action":"{{strategy.order.action}}"}</code>
+          <span class="integration-icon">↗</span><div><strong>TradingView y sincronización: backend pendiente</strong><p>El webhook y el historial multi-dispositivo requieren una función de servidor y autenticación. GitHub Pages no recibe webhooks; el proveedor debe configurarse antes de activar la integración.</p></div>
+          <code>{"symbol":"BTC-USD","action":"{{strategy.order.action}}"}</code>
         </section>
       </main>
-      <footer><span>AZIEL 3.6 <span class="footer-divider">·</span> DATOS DE MERCADO DE BINANCE</span><span>Solo análisis informativo. No ejecuta operaciones ni ofrece asesoría financiera.</span></footer>
+      <footer><span>AZIEL 3.6 <span class="footer-divider">·</span> DATOS DE MERCADO DE COINBASE</span><span>Solo análisis informativo. No ejecuta operaciones ni ofrece asesoría financiera.</span></footer>
     </div>
   </body>
 </html>
