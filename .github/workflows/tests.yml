@@ -19,7 +19,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test server-side market calculations
-        run: deno test supabase/functions/_shared/market_test.ts
+        run: deno test supabase/functions/_shared/market_test.ts supabase/functions/_shared/webhook_test.ts
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/market-signal/index.ts supabase/functions/tradingview-webhook/index.ts
       - name: Set up Node

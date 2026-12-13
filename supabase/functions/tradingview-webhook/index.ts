@@ -1,19 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, jsonResponse } from "../_shared/http.ts";
+import { hashWebhookSecret, webhookEventKey } from "../_shared/webhook.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const webhookSecret = Deno.env.get("TRADINGVIEW_WEBHOOK_SECRET")!;
 const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
-
-function constantTimeEqual(left: string, right: string) {
-  const leftBytes = new TextEncoder().encode(left);
-  const rightBytes = new TextEncoder().encode(right);
-  if (leftBytes.length !== rightBytes.length) return false;
-  let mismatch = 0;
-  for (let index = 0; index < leftBytes.length; index++) mismatch |= leftBytes[index] ^ rightBytes[index];
-  return mismatch === 0;
-}
 
 function timeframe(value: unknown) {
   const normalized = String(value).toLowerCase();
@@ -27,22 +19,25 @@ function action(value: unknown) {
   return null;
 }
 
-async function eventKey(fields: string[]) {
-  const bytes = new TextEncoder().encode(fields.join("|"));
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
-  if (!webhookSecret) return jsonResponse({ error: "Webhook is not configured." }, 503);
 
   try {
-    const body = await request.json();
-    if (typeof body.secret !== "string" || !constantTimeEqual(body.secret, webhookSecret)) {
+    const rawBody = await request.text();
+    if (rawBody.length > 8192) return jsonResponse({ error: "Request body is too large." }, 413);
+    const body = JSON.parse(rawBody);
+    if (!body || typeof body !== "object" || typeof body.secret !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(body.secret)) {
       return jsonResponse({ error: "Unauthorized webhook." }, 401);
     }
+    const secretHash = await hashWebhookSecret(body.secret);
+    const { data: secretRecord, error: secretError } = await admin.from("tradingview_webhook_secrets")
+      .select("user_id")
+      .eq("secret_hash", secretHash)
+      .maybeSingle();
+    if (secretError) throw secretError;
+    if (!secretRecord) return jsonResponse({ error: "Unauthorized webhook." }, 401);
 
     const symbol = String(body.symbol || "").toUpperCase().replace(/^COINBASE:/, "").replace("/", "-");
     if (!["BTCUSD", "BTC-USD", "BTCUSDT"].includes(symbol)) return jsonResponse({ error: "Unsupported symbol." }, 400);
@@ -52,14 +47,23 @@ Deno.serve(async (request) => {
     const sourceDate = typeof body.timestamp === "number"
       ? new Date(body.timestamp)
       : new Date(String(body.timestamp || ""));
+    const sourceTimeMs = sourceDate.getTime();
     if (!normalizedInterval || !normalizedAction || !Number.isFinite(price) || price <= 0 ||
-        !Number.isFinite(sourceDate.getTime())) {
+        !Number.isFinite(sourceTimeMs) || sourceTimeMs < Date.now() - 7 * 24 * 60 * 60 * 1000 ||
+        sourceTimeMs > Date.now() + 5 * 60 * 1000) {
       return jsonResponse({ error: "Invalid alert payload." }, 400);
     }
 
     const sourceTime = sourceDate.toISOString();
-    const key = await eventKey([symbol, normalizedInterval, normalizedAction, sourceTime, String(price)]);
+    const key = await webhookEventKey(secretRecord.user_id, [
+      symbol,
+      normalizedInterval,
+      normalizedAction,
+      sourceTime,
+      String(price),
+    ]);
     const { error } = await admin.from("tradingview_events").upsert({
+      user_id: secretRecord.user_id,
       event_key: key,
       symbol: "BTC-USD",
       timeframe: normalizedInterval,

@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, jsonResponse } from "../_shared/http.ts";
 import { calculate, expiryCandle, intervals, parseCandles, type Interval } from "../_shared/market.ts";
+import { generateWebhookSecret, hashWebhookSecret } from "../_shared/webhook.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -58,14 +59,14 @@ async function settleUserSignals(userId: string) {
               ? candle.close > Number(signal.reference_price) ? "win" : "loss"
               : candle.close < Number(signal.reference_price) ? "win" : "loss"
             : candles.some((item) => item.time > expiryTime) ? "unverified" : null;
-            if (!result) continue;
+          if (!result) continue;
 
-            const update = result === "unverified"
-              ? { result, evaluated_price: null, evaluated_candle_time: null }
-              : { result, evaluated_price: candle!.close, evaluated_candle_time: new Date(candle!.time).toISOString() };
-            const { error: updateError } = await admin.from("signals").update(update)
-              .eq("id", signal.id).eq("user_id", userId).eq("result", "pending");
-            if (updateError) throw updateError;
+          const update = result === "unverified"
+            ? { result, evaluated_price: null, evaluated_candle_time: null }
+            : { result, evaluated_price: candle!.close, evaluated_candle_time: new Date(candle!.time).toISOString() };
+          const { error: updateError } = await admin.from("signals").update(update)
+            .eq("id", signal.id).eq("user_id", userId).eq("result", "pending");
+          if (updateError) throw updateError;
         }
       } catch (error) {
         console.error("Could not verify expired signals:", error);
@@ -121,6 +122,19 @@ Deno.serve(async (request) => {
 
   try {
     const body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "Invalid request body." }, 400);
+    }
+    if (body.action === "create-webhook-secret") {
+      const secret = generateWebhookSecret();
+      const secretHash = await hashWebhookSecret(secret);
+      const { error } = await admin.from("tradingview_webhook_secrets").upsert({
+        user_id: authData.user.id,
+        secret_hash: secretHash,
+      }, { onConflict: "user_id" });
+      if (error) throw error;
+      return jsonResponse({ secret });
+    }
     if (body.action === "observe") {
       if (!Object.hasOwn(intervals, body.interval)) return jsonResponse({ error: "Unsupported interval." }, 400);
       const signal = await observeSignal(authData.user.id, body.interval as Interval);
@@ -135,6 +149,7 @@ Deno.serve(async (request) => {
       if (error) throw error;
       const { data: tradingViewEvents, error: alertsError } = await admin.from("tradingview_events")
         .select("symbol,timeframe,action,price,source_time,received_at")
+        .eq("user_id", authData.user.id)
         .order("received_at", { ascending: false })
         .limit(10);
       if (alertsError) throw alertsError;

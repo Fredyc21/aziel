@@ -129,11 +129,20 @@
           <div class="tv-feed">
             <div class="tv-feed-heading"><strong>Alertas recibidas de TradingView</strong><span id="tv-event-count">0</span></div>
             <div id="tv-event-list" class="tv-event-list"><p>Las alertas verificadas aparecerán aquí al desplegar Supabase.</p></div>
+            <div class="tv-secret-controls">
+              <p>El webhook y sus alertas quedan vinculados a esta cuenta. El secreto solo se muestra al generarlo; rotarlo invalida el anterior.</p>
+              <button type="button" class="text-button" id="tv-secret-generate" disabled>Generar o rotar secreto</button>
+              <div class="tv-secret-output" id="tv-secret-output" hidden>
+                <input id="tv-secret-value" type="password" readonly aria-label="Secreto personal de TradingView">
+                <button type="button" class="text-button" id="tv-secret-copy">Copiar</button>
+              </div>
+              <p id="tv-secret-status" class="tv-secret-status" aria-live="polite"></p>
+            </div>
           </div>
         </section>
 
         <section class="integration-note">
-          <span class="integration-icon">↗</span><div><strong>TradingView y sincronización Supabase</strong><p>La recepción protegida y el historial por cuenta están preparados en Edge Functions. Despliega Supabase y configura su URL, claves y secreto antes de habilitarlos; GitHub Pages no recibe webhooks directamente.</p></div>
+          <span class="integration-icon">↗</span><div><strong>TradingView y sincronización Supabase</strong><p>La recepción y el historial están aislados por cuenta. Despliega Supabase, configura su URL y claves públicas, inicia sesión y genera tu secreto individual; GitHub Pages no recibe webhooks directamente.</p></div>
           <code>{"secret":"YOUR_TV_SECRET","symbol":"{{ticker}}","timeframe":"{{interval}}","action":"{{strategy.order.action}}","price":"{{close}}","timestamp":"{{timenow}}"}</code>
         </section>
       </main>

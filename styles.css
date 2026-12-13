@@ -206,3 +206,32 @@ footer span:first-child { font: 8px var(--mono); letter-spacing: .06em; }
   th, td { padding-left: 5px; padding-right: 5px; font-size: 8px; }
   .history-scope { font-size: 7px; }
 }
+.tv-secret-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.tv-secret-controls p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.tv-secret-output {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tv-secret-output input {
+  min-width: 0;
+  flex: 1;
+}
+
+.tv-secret-status {
+  overflow-wrap: anywhere;
+}

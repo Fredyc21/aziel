@@ -502,6 +502,7 @@
     state.history = [];
     renderHistory();
     $("sync-signout").hidden = false;
+    $("tv-secret-generate").disabled = false;
     $("sync-password").value = "";
     $("history-scope").textContent = "CUENTA SINCRONIZADA";
     setSyncStatus("offline", "Cargando el historial de esta cuenta…");
@@ -510,6 +511,32 @@
 
   async function initializeSync() {
     const formButtons = $("sync-form").querySelectorAll('button[type="submit"]');
+    const secretButton = $("tv-secret-generate");
+    secretButton.disabled = true;
+    secretButton.addEventListener("click", async () => {
+      secretButton.disabled = true;
+      $("tv-secret-status").textContent = "Generando secreto privado para esta cuenta…";
+      try {
+        const { secret } = await backend.callFunction("market-signal", { action: "create-webhook-secret" });
+        $("tv-secret-value").value = secret;
+        $("tv-secret-output").hidden = false;
+        $("tv-secret-status").textContent = "Copia el secreto en el mensaje de tu alerta de TradingView. No se puede recuperar después de cerrar sesión.";
+      } catch (error) {
+        console.error("No se pudo generar el secreto de TradingView:", error);
+        $("tv-secret-status").textContent = error.message;
+      } finally {
+        secretButton.disabled = !backend.isSignedIn();
+      }
+    });
+    $("tv-secret-copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("tv-secret-value").value);
+        $("tv-secret-status").textContent = "Secreto copiado al portapapeles.";
+      } catch (error) {
+        console.error("No se pudo copiar el secreto de TradingView:", error);
+        $("tv-secret-status").textContent = "No se pudo copiar automáticamente. Selecciona y copia el secreto manualmente.";
+      }
+    });
     if (!backend.isConfigured()) {
       for (const button of formButtons) button.disabled = true;
       setSyncStatus("unconfigured", "Configura las variables AZIEL_SUPABASE_URL y AZIEL_SUPABASE_ANON_KEY para activar Auth y sincronización.");
@@ -550,6 +577,10 @@
         state.remotePendingSignals.clear();
         state.tradingViewEvents = [];
         renderTradingViewEvents([]);
+        secretButton.disabled = true;
+        $("tv-secret-value").value = "";
+        $("tv-secret-output").hidden = true;
+        $("tv-secret-status").textContent = "";
         $("sync-signout").hidden = true;
         $("history-scope").textContent = "ESTE DISPOSITIVO";
         loadHistory();
