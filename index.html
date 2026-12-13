@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#090a0d">
+    <meta name="description" content="AZIEL 3.6: análisis técnico de Bitcoin con datos de mercado en tiempo real.">
+    <title>AZIEL 3.6 — Bitcoin Intelligence</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="AZIEL 3.6, inicio">
+          <span class="brand-mark">A</span>
+          <span class="brand-name">AZIEL<span>3.6</span><small>BITCOIN INTELLIGENCE</small></span>
+        </a>
+        <div class="topbar-right">
+          <div class="market-status"><span class="status-dot"></span><span id="connection-label">CONECTANDO</span></div>
+          <span class="market-source">BINANCE · BTC/USDT</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="market-overview">
+          <div>
+            <p class="eyebrow">MERCADO SPOT <span class="separator">/</span> BTCUSDT</p>
+            <div class="price-row">
+              <h1 id="live-price">—</h1>
+              <span class="price-change" id="price-change">Esperando datos</span>
+            </div>
+            <p class="update-caption">Precio de mercado en vivo <span class="bullet">·</span> Actualizado <time id="last-updated">—</time></p>
+          </div>
+          <div class="market-meta">
+            <div class="meta-item"><span>Máximo 24 h</span><strong id="high-24h">—</strong></div>
+            <div class="meta-item"><span>Mínimo 24 h</span><strong id="low-24h">—</strong></div>
+            <div class="meta-item"><span>Volumen 24 h</span><strong id="volume-24h">—</strong></div>
+          </div>
+        </section>
+
+        <section class="signal-banner" id="signal-banner" aria-live="polite">
+          <div class="signal-main">
+            <span class="signal-icon" id="signal-icon">—</span>
+            <div><p class="eyebrow">SEÑAL TÉCNICA <span id="signal-timeframe">· 1 MIN</span></p><h2 id="signal-label">Calculando análisis</h2></div>
+          </div>
+          <div class="signal-detail" id="signal-detail">Se necesitan datos de mercado para calcular la señal.</div>
+          <div class="signal-disclaimer">ANÁLISIS INFORMATIVO · NO ES ASESORÍA FINANCIERA</div>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading chart-heading">
+              <div><p class="eyebrow">ACCIÓN DEL PRECIO</p><h2>Gráfica de velas</h2></div>
+              <div class="timeframes" role="group" aria-label="Intervalo de la gráfica">
+                <button class="timeframe active" data-interval="1m">1m</button>
+                <button class="timeframe" data-interval="5m">5m</button>
+                <button class="timeframe" data-interval="15m">15m</button>
+              </div>
+            </div>
+            <div class="chart-legend">
+              <span><i class="legend-line ema-line"></i> EMA 200</span>
+              <span><i class="legend-line support-line"></i> Soporte</span>
+              <span><i class="legend-line resistance-line"></i> Resistencia</span>
+              <span><i class="legend-volume"></i> Volumen</span>
+            </div>
+            <div id="chart" class="chart" aria-label="Gráfica de velas de Bitcoin"></div>
+            <div id="chart-message" class="chart-message">Conectando con el mercado…</div>
+          </article>
+
+          <aside class="panel analysis-panel">
+            <div class="panel-heading"><div><p class="eyebrow">LECTURAS EN VIVO</p><h2>Análisis técnico</h2></div><span class="live-pill">EN VIVO</span></div>
+            <div class="indicator-list">
+              <div class="indicator-row"><div><strong>EMA 200</strong><small>Tendencia de largo plazo</small></div><div class="indicator-value"><strong id="ema-value">—</strong><small id="ema-state">Esperando</small></div></div>
+              <div class="indicator-row"><div><strong>RSI <span class="muted">(14)</span></strong><small>Índice de fuerza relativa</small></div><div class="indicator-value"><strong id="rsi-value">—</strong><small id="rsi-state">Esperando</small></div></div>
+              <div class="indicator-row"><div><strong>Volumen</strong><small>Vs. promedio de 20 velas</small></div><div class="indicator-value"><strong id="volume-value">—</strong><small id="volume-state">Esperando</small></div></div>
+            </div>
+            <div class="levels">
+              <div><span class="level-label"><i class="level-dot support-dot"></i> SOPORTE</span><strong id="support-value">—</strong></div>
+              <div><span class="level-label"><i class="level-dot resistance-dot"></i> RESISTENCIA</span><strong id="resistance-value">—</strong></div>
+            </div>
+            <p class="panel-footnote">Niveles calculados sobre las últimas 50 velas cerradas. No representan garantías de precio.</p>
+          </aside>
+        </section>
+
+        <section class="lower-grid">
+          <article class="panel reversal-panel">
+            <div class="panel-heading"><div><p class="eyebrow">VIGILANCIA DEL MERCADO</p><h2>Alertas de reversión</h2></div><span class="alert-count" id="alert-count">0</span></div>
+            <div class="reversal-content" id="reversal-alert" aria-live="polite">
+              <span class="reversal-icon">⌁</span><div><strong>Sin alerta activa</strong><p>Se notificará si el RSI alcanza una zona extrema junto con una vela de giro.</p></div>
+            </div>
+            <div class="alert-setting"><span>Notificaciones del navegador</span><button id="notification-button" class="text-button">Activar</button></div>
+          </article>
+
+          <article class="panel history-panel">
+            <div class="panel-heading"><div><p class="eyebrow">REGISTRO VERIFICABLE</p><h2>Historial de señales</h2></div><span class="history-scope">ESTE DISPOSITIVO</span></div>
+            <div class="history-stats">
+              <div><span>Aciertos</span><strong id="wins-count">0</strong></div>
+              <div><span>Fallos</span><strong id="losses-count">0</strong></div>
+              <div><span>Pendientes</span><strong id="pending-count">0</strong></div>
+              <div><span>Efectividad</span><strong id="win-rate">—</strong></div>
+            </div>
+            <div class="history-table-wrap">
+              <table><thead><tr><th>HORA</th><th>SEÑAL</th><th>PRECIO BASE</th><th>RESULTADO</th></tr></thead><tbody id="history-body"></tbody></table>
+              <div class="empty-history" id="empty-history">Aún no hay señales registradas. El historial comienza con los datos en vivo.</div>
+            </div>
+            <p class="panel-footnote">Cada señal se evalúa tras 5 velas cerradas. Los datos se guardan solo en este dispositivo; no se muestran resultados anteriores a la primera señal observada.</p>
+          </article>
+        </section>
+
+        <section class="integration-note">
+          <span class="integration-icon">↗</span><div><strong>Preparado para alertas de TradingView</strong><p>El formato de señales es compatible con integración futura. Para recibir webhooks se requiere un servicio backend; GitHub Pages no puede procesarlos directamente.</p></div>
+          <code>{"symbol":"BTCUSDT","action":"{{strategy.order.action}}"}</code>
+        </section>
+      </main>
+      <footer><span>AZIEL 3.6 <span class="footer-divider">·</span> DATOS DE MERCADO DE BINANCE</span><span>Solo análisis informativo. No ejecuta operaciones ni ofrece asesoría financiera.</span></footer>
+    </div>
+  </body>
+</html>
