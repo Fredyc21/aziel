@@ -9,6 +9,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
     <script defer src="analysis.js"></script>
+    <script defer src="supabase-config.js"></script>
+    <script defer src="supabase.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -95,7 +97,7 @@
           </article>
 
           <article class="panel history-panel">
-            <div class="panel-heading"><div><p class="eyebrow">REGISTRO VERIFICABLE</p><h2>Historial de señales</h2></div><span class="history-scope">ESTE DISPOSITIVO</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">REGISTRO VERIFICABLE</p><h2>Historial de señales</h2></div><span class="history-scope" id="history-scope">ESTE DISPOSITIVO</span></div>
             <div class="history-stats">
               <div><span>Aciertos</span><strong id="wins-count">0</strong></div>
               <div><span>Fallos</span><strong id="losses-count">0</strong></div>
@@ -112,9 +114,27 @@
           </article>
         </section>
 
+        <section class="panel sync-panel">
+          <div class="panel-heading"><div><p class="eyebrow">HISTORIAL ENTRE DISPOSITIVOS</p><h2>Cuenta AZIEL</h2></div><span class="sync-state" id="sync-state">SIN CONFIGURAR</span></div>
+          <p class="sync-description" id="sync-description">Configura Supabase para autenticarte y sincronizar señales verificadas. El acceso es opcional; sin sesión, el historial permanece local.</p>
+          <form id="sync-form" class="sync-form">
+            <label>Correo electrónico<input id="sync-email" type="email" autocomplete="email" required></label>
+            <label>Contraseña<input id="sync-password" type="password" autocomplete="current-password" minlength="8" required></label>
+            <div class="sync-actions">
+              <button type="submit" class="sync-button" data-action="signin">Iniciar sesión</button>
+              <button type="submit" class="sync-button secondary" data-action="signup">Crear cuenta</button>
+              <button type="button" class="text-button" id="sync-signout" hidden>Cerrar sesión</button>
+            </div>
+          </form>
+          <div class="tv-feed">
+            <div class="tv-feed-heading"><strong>Alertas recibidas de TradingView</strong><span id="tv-event-count">0</span></div>
+            <div id="tv-event-list" class="tv-event-list"><p>Las alertas verificadas aparecerán aquí al desplegar Supabase.</p></div>
+          </div>
+        </section>
+
         <section class="integration-note">
-          <span class="integration-icon">↗</span><div><strong>TradingView y sincronización: backend pendiente</strong><p>El webhook y el historial multi-dispositivo requieren una función de servidor y autenticación. GitHub Pages no recibe webhooks; el proveedor debe configurarse antes de activar la integración.</p></div>
-          <code>{"symbol":"BTC-USD","action":"{{strategy.order.action}}"}</code>
+          <span class="integration-icon">↗</span><div><strong>TradingView y sincronización Supabase</strong><p>La recepción protegida y el historial por cuenta están preparados en Edge Functions. Despliega Supabase y configura su URL, claves y secreto antes de habilitarlos; GitHub Pages no recibe webhooks directamente.</p></div>
+          <code>{"secret":"YOUR_TV_SECRET","symbol":"{{ticker}}","timeframe":"{{interval}}","action":"{{strategy.order.action}}","price":"{{close}}","timestamp":"{{timenow}}"}</code>
         </section>
       </main>
       <footer><span>AZIEL 3.6 <span class="footer-divider">·</span> DATOS DE MERCADO DE COINBASE</span><span>Solo análisis informativo. No ejecuta operaciones ni ofrece asesoría financiera.</span></footer>

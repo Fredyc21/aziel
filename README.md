@@ -16,8 +16,16 @@ La aplicación consulta el ticker, estadísticas de 24 horas y velas públicas B
 - El registro evalúa únicamente el cierre de la vela que abre exactamente cinco intervalos después de la vela de señal. Si no se puede recuperar esa vela exacta, la señal queda pendiente o no verificable y se excluye de efectividad.
 - El avance de validación prerelease cuenta señales reales observadas y evaluadas hacia 30; no incluye datos de prueba, señales históricas importadas ni porcentajes no calculables. Completar la prueba exige mantener la aplicación conectada hasta reunir 30 resultados verificables.
 
-## Publicación y servicios pendientes
+## Supabase, TradingView e historial sincronizado
+
+El proyecto incluye una migración con RLS y dos Edge Functions. `market-signal` valida la sesión, vuelve a calcular la señal con velas Coinbase en el servidor, guarda una sola señal por vela y liquida solo con la vela exacta de vencimiento. `tradingview-webhook` valida un secreto de servidor y guarda alertas idempotentes. El historial sincronizado es privado por usuario autenticado; no se mezclan las cuentas ni se dan permisos directos para insertar o cambiar resultados.
+
+Para activar la sincronización, crea un proyecto Supabase, habilita Email Auth y añade las variables públicas de repositorio `AZIEL_SUPABASE_URL` y `AZIEL_SUPABASE_ANON_KEY`. GitHub Actions las inyecta en el artefacto de Pages. Configura también en Supabase la URL publicada como Site URL y redirect permitido. La clave anon es pública y está restringida por RLS; nunca configures la service-role key en GitHub Pages ni en el navegador.
+
+Con Supabase CLI vinculado al proyecto, aplica la migración con `supabase db push`, configura `TRADINGVIEW_WEBHOOK_SECRET` con `supabase secrets set TRADINGVIEW_WEBHOOK_SECRET=<secret>` y despliega `supabase/functions/market-signal` y `supabase/functions/tradingview-webhook`. El webhook de TradingView será `https://<project-ref>.supabase.co/functions/v1/tradingview-webhook`; su mensaje JSON necesita `secret`, `{{ticker}}`, `{{interval}}`, `{{strategy.order.action}}`, `{{close}}` y `{{timenow}}`. No guardes el secreto en el repositorio. La recepción y sincronización no estarán activas hasta completar la configuración y desplegar las funciones.
+
+## Publicación y validación pendiente
 
 El workflow `.github/workflows/pages.yml` despliega después de un push a `main`. Configura **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-La app pública no puede recibir webhooks de TradingView ni sincronizar historial entre dispositivos sin un backend persistente. El proveedor de backend aún debe seleccionarse y configurarse antes de habilitar esas funciones. La aplicación es informativa, no es asesoría financiera y no ejecuta órdenes.
+La verificación de conectividad de Coinbase desde Nueva York, el despliegue de Supabase y la validación con al menos 30 señales reales verificables siguen pendientes. Hasta entonces no se acredita un porcentaje de efectividad. La aplicación es informativa, no es asesoría financiera y no ejecuta órdenes.

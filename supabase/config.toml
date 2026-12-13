@@ -1,0 +1,4 @@
+project_id = "aziel"
+
+[functions.tradingview-webhook]
+verify_jwt = false

@@ -30,6 +30,7 @@ function createHarness() {
       },
       addEventListener: (name, callback) => { listeners[name] = callback; },
       replaceChildren: (...children) => { element.children = children; },
+      querySelectorAll: () => [],
       getBoundingClientRect: () => ({ left: 0, width: element.clientWidth }),
       getContext: () => context,
     };
@@ -62,6 +63,7 @@ function createHarness() {
   };
   const window = {
     AzielAnalysis,
+    AzielBackend: { isConfigured: () => false, isSignedIn: () => false },
     devicePixelRatio: 1,
     setTimeout: () => 1,
     clearTimeout: () => {},
@@ -106,6 +108,7 @@ function createHarness() {
     "support-value", "resistance-value", "reversal-alert", "alert-count", "history-body", "empty-history",
     "wins-count", "losses-count", "pending-count", "win-rate", "validation-progress", "history-error",
     "live-price", "price-change", "last-updated", "high-24h", "low-24h", "volume-24h",
+    "sync-form", "sync-state", "sync-description", "sync-signout", "sync-password", "history-scope",
   ]) document.getElementById(id);
   const marketStatus = makeElement(".market-status");
   const livePill = makeElement(".live-pill");

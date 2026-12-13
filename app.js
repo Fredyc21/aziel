@@ -6,8 +6,9 @@
   const INTERVAL_MS = { "1m": 60_000, "5m": 300_000, "15m": 900_000 };
   const GRANULARITY_SECONDS = { "1m": 60, "5m": 300, "15m": 900 };
   const MAX_HISTORY = 100;
-  const state = { interval: "1m", candles: [], chart: null, chartContext: null, chartData: null, pointerIndex: null, history: [], historyError: false, reversalKey: "", refreshTimer: null, requestId: 0, controller: null };
+  const state = { interval: "1m", candles: [], chart: null, chartContext: null, chartData: null, pointerIndex: null, history: [], tradingViewEvents: [], historyError: false, reversalKey: "", refreshTimer: null, requestId: 0, controller: null, remotePendingSignals: new Set(), syncUser: null, syncIssue: "", syncEpoch: 0 };
   const $ = (id) => document.getElementById(id);
+  const backend = window.AzielBackend;
   const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
   const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
   const { ema, rsi, levels, volumeRatio, parseCoinbaseCandles, findExpiryCandle, signalId, reversal, signal: calculateSignal } = window.AzielAnalysis;
@@ -293,6 +294,23 @@
   function recordSignal(signal, candle) {
     if (signal.direction === "wait") return;
     const id = signalId(state.interval, candle.time);
+    if (backend.isSignedIn()) {
+      if (state.remotePendingSignals.has(id) || state.history.some((item) => item.id === id)) return;
+      state.remotePendingSignals.add(id);
+      backend.callFunction("market-signal", { action: "observe", interval: state.interval })
+        .then(async (result) => {
+          state.remotePendingSignals.delete(id);
+          state.syncIssue = result.signal ? "" : "El servidor no confirmó una señal direccional para esta vela.";
+          await syncRemoteHistory();
+        })
+        .catch((error) => {
+          state.remotePendingSignals.delete(id);
+          console.error("No se pudo sincronizar la señal:", error);
+          state.syncIssue = "La señal local no se sincronizó; se reintentará con la próxima vela.";
+          setSyncStatus("error", `${state.syncIssue} ${error.message}`);
+        });
+      return;
+    }
     if (state.history.some((item) => item.id === id)) return;
     state.history.unshift({
       id,
@@ -321,6 +339,7 @@
   }
 
   async function settleSignals(candles, interval, abortSignal) {
+    if (backend.isSignedIn()) return;
     let changed = false;
     const now = Date.now();
     const pending = state.history.filter((item) => item.result === "pending" &&
@@ -401,6 +420,157 @@
     $("empty-history").style.display = state.history.length ? "none" : "block";
   }
 
+  function setSyncStatus(kind, message) {
+    const status = $("sync-state");
+    status.className = `sync-state${kind === "online" ? " online" : kind === "error" || kind === "unconfigured" ? " error" : ""}`;
+    status.textContent = kind === "online" ? "SINCRONIZADO" : kind === "error" ? "ERROR DE SINCRONIZACIÓN" :
+      kind === "unconfigured" ? "SIN CONFIGURAR" : "SIN SESIÓN";
+    $("sync-description").textContent = message;
+  }
+
+  function fromRemoteSignal(row) {
+    const candleTime = Date.parse(row.source_candle_time);
+    return {
+      id: signalId(row.timeframe, candleTime),
+      databaseId: row.id,
+      interval: row.timeframe,
+      candleTime,
+      createdAt: Date.parse(row.created_at),
+      expiryCandleTime: Date.parse(row.expiry_candle_time),
+      referencePrice: Number(row.reference_price),
+      direction: row.direction,
+      result: row.result,
+      evaluatedPrice: row.evaluated_price == null ? null : Number(row.evaluated_price),
+      evaluatedAt: row.evaluated_candle_time == null ? null : Date.parse(row.evaluated_candle_time),
+      provider: "coinbase",
+      symbol: "BTC-USD",
+    };
+  }
+
+  function renderTradingViewEvents(events) {
+    state.tradingViewEvents = events;
+    $("tv-event-count").textContent = String(events.length);
+    const list = $("tv-event-list");
+    if (!events.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "Aún no se han recibido alertas de TradingView.";
+      list.replaceChildren(empty);
+      return;
+    }
+    list.replaceChildren(...events.map((event) => {
+      const item = document.createElement("div");
+      item.className = "tv-event";
+      const details = document.createElement("span");
+      details.textContent = `${event.symbol} · ${event.timeframe} · ${new Date(event.source_time).toLocaleString()}`;
+      const action = document.createElement("strong");
+      action.className = event.action === "buy" ? "result-win" : "result-loss";
+      action.textContent = `${event.action === "buy" ? "SUBE" : "BAJA"} · ${formatPrice(Number(event.price))}`;
+      item.append(details, action);
+      return item;
+    }));
+  }
+
+  async function syncRemoteHistory() {
+    if (!backend.isSignedIn()) return;
+    const epoch = state.syncEpoch;
+    try {
+      const { signals, tradingViewEvents } = await backend.callFunction("market-signal", { action: "list" });
+      if (epoch !== state.syncEpoch || !backend.isSignedIn()) return;
+      state.history = signals.map(fromRemoteSignal).filter((item) =>
+        Number.isFinite(item.candleTime) && Number.isFinite(item.referencePrice) &&
+        ["pending", "win", "loss", "unverified"].includes(item.result)
+      ).slice(0, MAX_HISTORY);
+      renderTradingViewEvents(tradingViewEvents || []);
+      $("history-scope").textContent = "CUENTA SINCRONIZADA";
+      renderHistory();
+      const description = state.syncIssue ||
+        `Sesión de ${state.syncUser?.email || "usuario autenticado"}. Historial guardado en Supabase y accesible en otros dispositivos.`;
+      setSyncStatus(state.syncIssue ? "error" : "online", description);
+    } catch (error) {
+      if (epoch !== state.syncEpoch) return;
+      console.error("No se pudo cargar el historial sincronizado:", error);
+      state.syncIssue = error.message;
+      setSyncStatus("error", error.message);
+    }
+  }
+
+  async function activateSync(user) {
+    state.syncEpoch++;
+    state.remotePendingSignals.clear();
+    state.syncUser = user;
+    state.syncIssue = "";
+    state.history = [];
+    renderHistory();
+    $("sync-signout").hidden = false;
+    $("sync-password").value = "";
+    $("history-scope").textContent = "CUENTA SINCRONIZADA";
+    setSyncStatus("offline", "Cargando el historial de esta cuenta…");
+    await syncRemoteHistory();
+  }
+
+  async function initializeSync() {
+    const formButtons = $("sync-form").querySelectorAll('button[type="submit"]');
+    if (!backend.isConfigured()) {
+      for (const button of formButtons) button.disabled = true;
+      setSyncStatus("unconfigured", "Configura las variables AZIEL_SUPABASE_URL y AZIEL_SUPABASE_ANON_KEY para activar Auth y sincronización.");
+      return;
+    }
+    setSyncStatus("offline", "Inicia sesión o crea una cuenta Supabase para guardar el historial en otros dispositivos.");
+    $("sync-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = event.submitter;
+      const buttons = [...$("sync-form").querySelectorAll('button[type="submit"]')];
+      buttons.forEach((button) => { button.disabled = true; });
+      setSyncStatus("offline", "Conectando con Supabase…");
+      try {
+        const email = $("sync-email").value.trim();
+        const password = $("sync-password").value;
+        if (submit.dataset.action === "signup") {
+          const result = await backend.signUp(email, password);
+          if (result.needsEmailConfirmation) {
+            setSyncStatus("offline", "Cuenta creada. Confirma el correo y luego inicia sesión.");
+          } else {
+            await activateSync(result.user);
+          }
+        } else {
+          await activateSync(await backend.signIn(email, password));
+        }
+      } catch (error) {
+        console.error("No se pudo autenticar la cuenta:", error);
+        setSyncStatus("error", error.message);
+      } finally {
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    });
+    $("sync-signout").addEventListener("click", async () => {
+      try {
+        await backend.signOut();
+        state.syncEpoch++;
+        state.syncUser = null;
+        state.remotePendingSignals.clear();
+        state.tradingViewEvents = [];
+        renderTradingViewEvents([]);
+        $("sync-signout").hidden = true;
+        $("history-scope").textContent = "ESTE DISPOSITIVO";
+        loadHistory();
+        renderHistory();
+        setSyncStatus("offline", "Sesión cerrada. El historial local de este navegador permanece disponible.");
+      } catch (error) {
+        console.error("No se pudo cerrar la sesión:", error);
+        setSyncStatus("error", error.message);
+      }
+    });
+    if (backend.isSignedIn()) {
+      try {
+        const user = await backend.getUser();
+        if (user) await activateSync(user);
+      } catch (error) {
+        console.error("No se pudo restaurar la sesión Supabase:", error);
+        setSyncStatus("error", error.message);
+      }
+    }
+  }
+
   function updateOverview(ticker, stats) {
     const price = Number(ticker.price);
     const openingPrice = Number(stats.open);
@@ -456,11 +626,15 @@
       recordSignal(signal, candle);
       updateOverview(ticker, stats);
       setConnection(true, "EN VIVO");
-      try {
-        await settleSignals(closed, interval, controller.signal);
-      } catch (error) {
-        if (error.name === "AbortError") return;
-        console.error("No se pudieron verificar algunas señales vencidas:", error);
+      if (backend.isSignedIn()) {
+        void syncRemoteHistory();
+      } else {
+        try {
+          await settleSignals(closed, interval, controller.signal);
+        } catch (error) {
+          if (error.name === "AbortError") return;
+          console.error("No se pudieron verificar algunas señales vencidas:", error);
+        }
       }
     } catch (error) {
       if (error.name === "AbortError" || requestId !== state.requestId) return;
@@ -500,6 +674,7 @@
   renderHistory();
   initChart();
   setupNotifications();
+  initializeSync();
   document.querySelectorAll(".timeframe").forEach((button) => button.addEventListener("click", () => selectInterval(button.dataset.interval)));
   refresh();
   state.refreshTimer = window.setInterval(refresh, 15_000);
